@@ -10,7 +10,8 @@ class CatalogRepository {
   final Dio _dio;
 
   /// Tanpa [updatedSince]: semua item aktif. Dengan: item yang berubah (termasuk yang dinonaktifkan).
-  Future<({String serverTime, List<CatalogItem> items})> fetch({String? updatedSince}) async {
+  /// `dailyStock` = sisa porsi hari ini (kunci "menu-ID"/"package-ID"), selalu lengkap, bukan delta.
+  Future<({String serverTime, List<CatalogItem> items, Map<String, int> dailyStock})> fetch({String? updatedSince}) async {
     try {
       final r = await _dio.get('/catalog', queryParameters: {
         if (updatedSince != null) 'updated_since': updatedSince,
@@ -18,7 +19,10 @@ class CatalogRepository {
       final list = (r.data['data'] as List)
           .map((e) => CatalogItem.fromJson(e as Map<String, dynamic>))
           .toList();
-      return (serverTime: r.data['server_time'] as String, items: list);
+      final stock = <String, int>{};
+      final raw = r.data['daily_stock'];
+      if (raw is Map) raw.forEach((k, v) => stock['$k'] = (v as num).toInt());
+      return (serverTime: r.data['server_time'] as String, items: list, dailyStock: stock);
     } catch (e) {
       throw ApiException.from(e);
     }

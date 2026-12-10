@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:go_router/go_router.dart';
 
 import '../printing/printer_controller.dart';
@@ -44,7 +43,9 @@ class ReceiptPage extends ConsumerWidget {
                     context.push('/printer');
                     return;
                   }
-                  final err = await ref.read(printerControllerProvider.notifier).printReceipt(data);
+                  final err = await ref
+                      .read(printerControllerProvider.notifier)
+                      .printReceipt(data, orderUuid: returnUuid == null ? uuid : null);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err ?? 'Struk dikirim ke printer')));
                   }

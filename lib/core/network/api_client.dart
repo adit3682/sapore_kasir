@@ -1,15 +1,16 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../config/env.dart';
+import '../config/server_url.dart';
 import '../storage/token_storage.dart';
 
 /// Dipanggil saat server menjawab 401 (token dicabut/kedaluwarsa).
 final onUnauthorizedProvider = StateProvider<void Function()?>((_) => null);
 
+/// Dio mengikuti alamat server yang sedang dipakai: mengganti alamat membuat Dio (dan semua repository) dibuat ulang.
 final dioProvider = Provider<Dio>((ref) {
   final dio = Dio(BaseOptions(
-    baseUrl: Env.apiBaseUrl,
+    baseUrl: ref.watch(serverUrlProvider),
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 20),
     headers: {'Accept': 'application/json'},

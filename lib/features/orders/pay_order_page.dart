@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/format.dart';
 import '../../core/network/api_exception.dart';
 import '../printing/printer_controller.dart';
+import '../printing/printer_prefs.dart';
 import 'order_models.dart';
 import 'orders_providers.dart';
 import 'orders_repository.dart';
@@ -35,7 +38,9 @@ class _PayOrderPageState extends ConsumerState<PayOrderPage> {
           .pay(widget.uuid, m.code, m == PaymentMethod.cash ? received : null);
       ref.invalidate(orderDetailProvider(widget.uuid));
       ref.invalidate(orderListProvider);
+      ref.invalidate(openOrdersCountProvider);
       if (!mounted) return;
+      _autoPrint(paid.uuid);
       await _showDone(paid);
       if (mounted) context.pop();
     } on ApiException catch (e) {
@@ -45,6 +50,16 @@ class _PayOrderPageState extends ConsumerState<PayOrderPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Pengaturan Printer > "Cetak struk otomatis setelah pembayaran".
+  void _autoPrint(String orderUuid) {
+    if (!ref.read(printerPrefsProvider).autoPrint || !ref.read(printerControllerProvider).isSet) return;
+    unawaited(ref.read(printerControllerProvider.notifier).printOrderReceipt(orderUuid).then((err) {
+      if (err != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cetak otomatis gagal: $err')));
+      }
+    }));
   }
 
   Future<void> _showDone(OrderDto paid) => showDialog<void>(

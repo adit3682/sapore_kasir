@@ -49,18 +49,21 @@ class OrderDraft {
     required this.items,
     this.tableLabel = '',
     this.notes = '',
+    this.diningTableId,
   });
 
   final String uuid;
   final String orderType; // dine_in | take_away
   final String tableLabel;
   final String notes;
+  final int? diningTableId; // meja terpilih (hanya bila manajemen meja aktif di server)
   final List<Map<String, dynamic>> items; // {type, id, qty}
 
   Map<String, dynamic> toJson({Map<String, dynamic>? pay}) => {
         'uuid': uuid,
         'order_type': orderType,
         if (tableLabel.isNotEmpty) 'table_label': tableLabel,
+        if (diningTableId != null) 'dining_table_id': diningTableId,
         if (notes.isNotEmpty) 'notes': notes,
         'items': items,
         if (pay != null) 'pay': pay,

@@ -8,7 +8,7 @@ import '../../core/theme/sapore_theme.dart';
 import 'order_detail.dart';
 import 'orders_providers.dart';
 
-const _statusLabels = {null: 'Semua', 'open': 'Open', 'paid': 'Lunas', 'void': 'Void'};
+const _statusLabels = {null: 'Semua', 'open': 'Open', 'paid': 'Lunas', 'returned': 'Diretur', 'void': 'Void'};
 
 class StatusBadge extends StatelessWidget {
   const StatusBadge(this.status, {super.key});
@@ -19,6 +19,7 @@ class StatusBadge extends StatelessWidget {
     final color = switch (status) {
       'paid' => SaporeColors.sage,
       'open' => SaporeColors.terracotta,
+      'returned' => SaporeColors.navy,
       _ => SaporeColors.textMuted,
     };
     return Container(

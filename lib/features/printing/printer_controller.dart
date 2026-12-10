@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../kitchen/kitchen_repository.dart';
 import '../orders/orders_repository.dart';
 import '../orders/receipt_text.dart';
 import 'escpos.dart';
+import 'printer_prefs.dart';
 import 'thermal_printer.dart';
 
 class PrinterSelection {
@@ -67,21 +71,45 @@ class PrinterController extends Notifier<PrinterSelection> {
     }
   }
 
-  Future<String?> printReceipt(Map<String, dynamic> receipt) => printBytes(buildEscPos(formatReceipt(receipt)));
+  /// Cetak struk kasir sesuai Pengaturan Printer di HP ini (lebar kertas, jumlah salinan).
+  /// Bila [orderUuid] diberikan (struk order, bukan retur), cetak berhasil, dan opsi dapur aktif,
+  /// server diminta mencetak struk dapur juga (sesuai pengaturan Cetak Dapur di web).
+  Future<String?> printReceipt(Map<String, dynamic> receipt, {String? orderUuid}) async {
+    final prefs = ref.read(printerPrefsProvider);
+    final data = prefs.paper == 0 ? receipt : {...receipt, 'paper': prefs.paper};
+    final text = formatReceipt(data);
+    final bytes = <int>[];
+    for (var i = 0; i < prefs.copies; i++) {
+      bytes.addAll(buildEscPos(text));
+    }
+    final err = await printBytes(bytes);
+    if (err == null && orderUuid != null && prefs.kitchen) unawaited(_kitchenAfterReceipt(orderUuid));
+    return err;
+  }
 
   /// Ambil struk dari server lalu cetak (dipakai layar "Pembayaran berhasil").
   Future<String?> printOrderReceipt(String orderUuid) async {
     try {
       final data = await ref.read(ordersRepositoryProvider).receipt(orderUuid);
-      return printReceipt(data);
+      return printReceipt(data, orderUuid: orderUuid);
     } catch (e) {
       return '$e';
     }
   }
 
-  Future<String?> printTest() => printBytes(buildEscPos(
-        ['SAPORE Kasir', '-' * 32, 'Tes printer berhasil', 'Teks ini harus rapi dan', 'tidak terpotong di tepi kertas.', '-' * 32].join('\n'),
-      ));
+  /// Best effort: gagal (offline, dapur belum diatur) tidak mengganggu pencetakan struk kasir.
+  Future<void> _kitchenAfterReceipt(String orderUuid) async {
+    try {
+      await ref.read(kitchenRepositoryProvider).printKitchen(orderUuid, afterReceipt: true);
+    } catch (_) {}
+  }
+
+  Future<String?> printTest() {
+    final width = ref.read(printerPrefsProvider).paper == 80 ? 48 : 32;
+    return printBytes(buildEscPos(
+      ['SAPORE Kasir', '-' * width, 'Tes printer berhasil', 'Teks ini harus rapi dan', 'tidak terpotong di tepi kertas.', '-' * width].join('\n'),
+    ));
+  }
 }
 
 final printerControllerProvider = NotifierProvider<PrinterController, PrinterSelection>(PrinterController.new);

@@ -57,6 +57,7 @@ class OrderDetail {
     required this.refundedTotal,
     this.orderType,
     this.tableLabel,
+    this.diningTableId,
     this.createdAt,
   });
 
@@ -65,11 +66,15 @@ class OrderDetail {
   final List<ReturnSummary> returns;
   final num refundedTotal;
   final String? orderType, tableLabel;
+  final int? diningTableId; // meja terpilih (manajemen meja aktif)
   final DateTime? createdAt;
 
   String get uuid => order.uuid;
   bool get isOpen => order.status == 'open';
-  bool get isPaid => order.status == 'paid';
+
+  /// 'returned' = sudah pernah diretur; tetap order yang dibayar (struk dan retur lanjutan masih berlaku).
+  bool get isPaid => order.status == 'paid' || order.status == 'returned';
+  bool get isReturned => order.status == 'returned';
   bool get isVoid => order.status == 'void';
   bool get canStillReturn => isPaid && items.any((i) => i.remaining >= 1);
 
@@ -80,6 +85,7 @@ class OrderDetail {
         refundedTotal: num.parse('${j['refunded_total'] ?? 0}'),
         orderType: j['order_type'] as String?,
         tableLabel: j['table_label'] as String?,
+        diningTableId: j['dining_table_id'] as int?,
         createdAt: j['created_at'] == null ? null : DateTime.parse(j['created_at'] as String).toLocal(),
       );
 }

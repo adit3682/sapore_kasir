@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
+import '../../core/format.dart';
 import '../../core/theme/sapore_theme.dart';
 import '../auth/auth_controller.dart';
 import '../catalog/catalog_controller.dart';
 import '../catalog/catalog_item.dart';
+import '../orders/orders_providers.dart';
 import '../orders/pending_queue.dart';
 import 'cart.dart';
-
-final _rupiah = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+import 'menu_card.dart';
 
 final _searchProvider = StateProvider.autoDispose<String>((_) => '');
 final _categoryProvider = StateProvider.autoDispose<String?>((_) => null);
@@ -24,11 +24,21 @@ class PosPage extends ConsumerWidget {
     final catalog = ref.watch(catalogControllerProvider);
     final cart = ref.watch(cartProvider);
     final pendingCount = ref.watch(pendingQueueProvider).length;
+    final openCount = ref.watch(openOrdersCountProvider).valueOrNull ?? 0;
     final wide = MediaQuery.sizeOf(context).width >= 720;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('SAPORÉ · Kasir${user?.branch != null ? ' · ${user!.branch}' : ''}'),
+        // Dua baris agar tidak terpotong ("SAPOR...") oleh deretan ikon di sebelah kanan.
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('SAPORÉ', style: TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1.5, fontSize: 18)),
+            if (user?.branch != null)
+              Text('Kasir · ${user!.branch}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400)),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Printer struk',
@@ -36,9 +46,18 @@ class PosPage extends ConsumerWidget {
             onPressed: () => context.push('/printer'),
           ),
           IconButton(
-            tooltip: 'Riwayat order',
-            icon: const Icon(Icons.receipt_long),
-            onPressed: () => context.push('/orders'),
+            tooltip: openCount > 0 ? 'Riwayat order ($openCount tersimpan, belum dibayar)' : 'Riwayat order',
+            icon: Badge(
+              label: Text('$openCount'),
+              isLabelVisible: openCount > 0,
+              backgroundColor: SaporeColors.terracotta,
+              child: const Icon(Icons.receipt_long),
+            ),
+            onPressed: () {
+              // ada order tersimpan: langsung buka filter "Open"
+              ref.read(historyStatusProvider.notifier).state = openCount > 0 ? 'open' : null;
+              context.push('/orders');
+            },
           ),
           IconButton(
             tooltip: 'Antrean offline',
@@ -106,7 +125,7 @@ class PosPage extends ConsumerWidget {
                       child: const _CartPanel(inSheet: true),
                     ),
                   ),
-                  child: Text('Pesanan (${cart.count}) · ${_rupiah.format(cart.subtotal)}'),
+                  child: Text('Pesanan (${cart.count}) · ${rupiah.format(cart.subtotal)}'),
                 ),
               ),
             ),
@@ -164,56 +183,15 @@ class _CatalogPane extends ConsumerWidget {
                   padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 220,
-                    childAspectRatio: 1.45,
+                    childAspectRatio: 0.85, // kartu lebih tinggi: ruang untuk foto + nama + harga
                     crossAxisSpacing: 10,
                     mainAxisSpacing: 10,
                   ),
                   itemCount: shown.length,
-                  itemBuilder: (_, i) => _MenuCard(item: shown[i]),
+                  itemBuilder: (_, i) => MenuCard(item: shown[i]),
                 ),
         ),
       ],
-    );
-  }
-}
-
-class _MenuCard extends ConsumerWidget {
-  const _MenuCard({required this.item});
-  final CatalogItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isPackage = item.type == 'package';
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => ref.read(cartProvider.notifier).add(item),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(height: 4, color: isPackage ? SaporeColors.terracotta : SaporeColors.navy),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const Spacer(),
-                    Row(children: [
-                      Expanded(
-                        child: Text(_rupiah.format(item.price),
-                            style: const TextStyle(color: SaporeColors.terracotta, fontWeight: FontWeight.w600)),
-                      ),
-                      const Icon(Icons.add_circle, color: SaporeColors.navy),
-                    ]),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -244,10 +222,10 @@ class _CartPanel extends ConsumerWidget {
                       for (final l in cart.lines)
                         ListTile(
                           title: Text(l.item.name),
-                          subtitle: Text('${_rupiah.format(l.item.price)} × ${l.qty}'),
+                          subtitle: Text('${rupiah.format(l.item.price)} × ${l.qty}'),
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                             IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => notifier.decrement(l.item.key)),
-                            Text(_rupiah.format(l.total), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            Text(rupiah.format(l.total), style: const TextStyle(fontWeight: FontWeight.w700)),
                             IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => notifier.remove(l.item.key)),
                           ]),
                         ),
@@ -260,7 +238,7 @@ class _CartPanel extends ConsumerWidget {
             child: Column(children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 const Text('Subtotal'),
-                Text(_rupiah.format(cart.subtotal), style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(rupiah.format(cart.subtotal), style: const TextStyle(fontWeight: FontWeight.w800)),
               ]),
               const SizedBox(height: 4),
               const Align(

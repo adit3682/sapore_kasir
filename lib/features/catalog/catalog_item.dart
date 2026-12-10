@@ -8,6 +8,7 @@ class CatalogItem {
     required this.category,
     required this.price,
     required this.isActive,
+    this.imageUrl,
   });
 
   final String type; // 'menu' | 'package'
@@ -17,6 +18,7 @@ class CatalogItem {
   final String? category;
   final num price;
   final bool isActive;
+  final String? imageUrl; // foto menu/paket (null bila belum ada)
 
   /// Kunci unik: id menu dan id paket bisa sama.
   String get key => '$type-$id';
@@ -29,6 +31,7 @@ class CatalogItem {
         category: j['category'] as String?,
         price: num.parse('${j['price']}'), // server mengirim string desimal
         isActive: j['is_active'] as bool? ?? true,
+        imageUrl: j['image_url'] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -39,5 +42,6 @@ class CatalogItem {
         'category': category,
         'price': price.toString(),
         'is_active': isActive,
+        'image_url': imageUrl,
       };
 }

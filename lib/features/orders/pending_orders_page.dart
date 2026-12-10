@@ -6,6 +6,10 @@ import '../../core/theme/sapore_theme.dart';
 import 'payment_method.dart';
 import 'pending_queue.dart';
 
+/// Judul baris antrean: order yang disimpan tanpa bayar ditandai "Belum dibayar", bukan metode bayar.
+String pendingTitle(PendingOrder p) =>
+    '${p.itemCount} item · ${p.methodCode == '-' ? 'Belum dibayar (disimpan)' : PaymentMethod.fromCode(p.methodCode).label}';
+
 class PendingOrdersPage extends ConsumerWidget {
   const PendingOrdersPage({super.key});
 
@@ -34,7 +38,7 @@ class PendingOrdersPage extends ConsumerWidget {
                       p.status == PendingStatus.pending ? Icons.schedule : Icons.error_outline,
                       color: p.status == PendingStatus.pending ? SaporeColors.terracotta : Theme.of(context).colorScheme.error,
                     ),
-                    title: Text('${p.itemCount} item · ${PaymentMethod.fromCode(p.methodCode).label}'),
+                    title: Text(pendingTitle(p)),
                     subtitle: Text(p.status == PendingStatus.pending
                         ? 'Menunggu dikirim · ${fmt.format(p.createdAt)}'
                         : 'Perlu tindakan: ${p.error}\nOrder tetap Open di server; buka Riwayat Order lalu pilih Bayar atau Void.'),
